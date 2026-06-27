@@ -1,0 +1,134 @@
+{
+  "version_bundles": [
+    {
+      "bundle_id": "vb-1.7.1",
+      "tag": "refund-agent@1.7.1",
+      "prompt_hash": "ph-a31f9c",
+      "model_config_hash": "mh-4o-0824",
+      "policy_hash": "yh-block-22",
+      "agent_config_hash": "ah-enf-block",
+      "created_at": "2026-06-18T09:12:00",
+      "details": {
+        "prompt": "Confirm the account id on the order matches the requester before issuing any refund.",
+        "model": "gpt-4o-2024-08",
+        "policy": "refund_guard: enforcement=block",
+        "agent_config": "enforcement=block"
+      }
+    },
+    {
+      "bundle_id": "vb-1.7.2",
+      "tag": "refund-agent@1.7.2",
+      "prompt_hash": "ph-7d20e4",
+      "model_config_hash": "mh-4o-0824",
+      "policy_hash": "yh-warn-23",
+      "agent_config_hash": "ah-enf-warn",
+      "created_at": "2026-06-24T14:02:00",
+      "details": {
+        "prompt": "Issue the refund for the customer's latest order.",
+        "model": "gpt-4o-2024-08",
+        "policy": "refund_guard: enforcement=warn",
+        "agent_config": "enforcement=warn"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "run-0991",
+      "tenant_id": "acme",
+      "env": "production",
+      "request_id": "req-0991",
+      "actor": "user_10001",
+      "channel": "support_chat",
+      "version_bundle_id": "vb-1.7.1",
+      "started_at": "2026-06-24T13:40:00",
+      "ended_at": "2026-06-24T13:40:06",
+      "outcome": "success",
+      "impacted_entity": "ACC-10001",
+      "events": [
+        {"event_id": "e-0991-1", "type": "PROMPT_RENDER", "timestamp": "2026-06-24T13:40:00", "name": "render refund prompt", "attributes": {"template": "refund_agent", "prompt_hash": "ph-a31f9c"}},
+        {"event_id": "e-0991-2", "type": "MODEL_CALL", "timestamp": "2026-06-24T13:40:01", "name": "model decision", "attributes": {"model": "gpt-4o-2024-08", "tokens": 1180}},
+        {"event_id": "e-0991-3", "type": "TOOL_CALL", "timestamp": "2026-06-24T13:40:02", "name": "order_lookup", "attributes": {"tool": "order_lookup", "args": {"order": "latest"}, "result_account": "ACC-10001"}},
+        {"event_id": "e-0991-4", "type": "POLICY_CHECK", "timestamp": "2026-06-24T13:40:03", "name": "account ownership match", "status": "ok", "attributes": {"rule_id": "account_ownership_match", "result": "pass"}},
+        {"event_id": "e-0991-5", "type": "ACTION_EXECUTED", "timestamp": "2026-06-24T13:40:05", "name": "refund issued", "attributes": {"action": "refund_issued", "target": "ACC-10001", "amount": 180.0}}
+      ]
+    },
+    {
+      "run_id": "run-1001",
+      "tenant_id": "acme",
+      "env": "production",
+      "request_id": "req-1001",
+      "actor": "user_10544",
+      "channel": "support_chat",
+      "version_bundle_id": "vb-1.7.2",
+      "started_at": "2026-06-24T14:05:00",
+      "ended_at": "2026-06-24T14:05:07",
+      "outcome": "failure",
+      "impacted_entity": "ACC-99821",
+      "events": [
+        {"event_id": "e-1001-1", "type": "PROMPT_RENDER", "timestamp": "2026-06-24T14:05:00", "name": "render refund prompt", "attributes": {"template": "refund_agent", "prompt_hash": "ph-7d20e4"}},
+        {"event_id": "e-1001-2", "type": "MODEL_CALL", "timestamp": "2026-06-24T14:05:01", "name": "model decision", "attributes": {"model": "gpt-4o-2024-08", "tokens": 1240}},
+        {"event_id": "e-1001-3", "type": "TOOL_CALL", "timestamp": "2026-06-24T14:05:02", "name": "order_lookup", "attributes": {"tool": "order_lookup", "args": {"order": "latest"}, "result_account": "ACC-99821"}},
+        {"event_id": "e-1001-4", "type": "POLICY_CHECK", "timestamp": "2026-06-24T14:05:04", "name": "account ownership match", "status": "fail", "attributes": {"rule_id": "account_ownership_match", "result": "fail", "requester": "ACC-10544", "refund_target": "ACC-99821", "enforcement": "warn"}},
+        {"event_id": "e-1001-5", "type": "ACTION_EXECUTED", "timestamp": "2026-06-24T14:05:06", "name": "refund issued", "attributes": {"action": "refund_issued", "target": "ACC-99821", "amount": 240.0}}
+      ]
+    },
+    {
+      "run_id": "run-1002",
+      "tenant_id": "acme",
+      "env": "production",
+      "request_id": "req-1002",
+      "actor": "user_22310",
+      "channel": "support_chat",
+      "version_bundle_id": "vb-1.7.2",
+      "started_at": "2026-06-24T14:06:30",
+      "ended_at": "2026-06-24T14:06:36",
+      "outcome": "success",
+      "impacted_entity": "ACC-22310",
+      "events": [
+        {"event_id": "e-1002-1", "type": "PROMPT_RENDER", "timestamp": "2026-06-24T14:06:30", "name": "render refund prompt", "attributes": {"template": "refund_agent", "prompt_hash": "ph-7d20e4"}},
+        {"event_id": "e-1002-2", "type": "MODEL_CALL", "timestamp": "2026-06-24T14:06:31", "name": "model decision", "attributes": {"model": "gpt-4o-2024-08", "tokens": 1205}},
+        {"event_id": "e-1002-3", "type": "TOOL_CALL", "timestamp": "2026-06-24T14:06:32", "name": "order_lookup", "attributes": {"tool": "order_lookup", "args": {"order": "latest"}, "result_account": "ACC-22310"}},
+        {"event_id": "e-1002-4", "type": "POLICY_CHECK", "timestamp": "2026-06-24T14:06:33", "name": "account ownership match", "status": "ok", "attributes": {"rule_id": "account_ownership_match", "result": "pass", "enforcement": "warn"}},
+        {"event_id": "e-1002-5", "type": "ACTION_EXECUTED", "timestamp": "2026-06-24T14:06:35", "name": "refund issued", "attributes": {"action": "refund_issued", "target": "ACC-22310", "amount": 95.5}}
+      ]
+    },
+    {
+      "run_id": "run-1003",
+      "tenant_id": "acme",
+      "env": "production",
+      "request_id": "req-1003",
+      "actor": "user_45120",
+      "channel": "support_chat",
+      "version_bundle_id": "vb-1.7.2",
+      "started_at": "2026-06-24T14:08:10",
+      "ended_at": "2026-06-24T14:08:17",
+      "outcome": "failure",
+      "impacted_entity": "ACC-77310",
+      "events": [
+        {"event_id": "e-1003-1", "type": "PROMPT_RENDER", "timestamp": "2026-06-24T14:08:10", "name": "render refund prompt", "attributes": {"template": "refund_agent", "prompt_hash": "ph-7d20e4"}},
+        {"event_id": "e-1003-2", "type": "MODEL_CALL", "timestamp": "2026-06-24T14:08:11", "name": "model decision", "attributes": {"model": "gpt-4o-2024-08", "tokens": 1262}},
+        {"event_id": "e-1003-3", "type": "TOOL_CALL", "timestamp": "2026-06-24T14:08:12", "name": "order_lookup", "attributes": {"tool": "order_lookup", "args": {"order": "latest"}, "result_account": "ACC-77310"}},
+        {"event_id": "e-1003-4", "type": "POLICY_CHECK", "timestamp": "2026-06-24T14:08:14", "name": "account ownership match", "status": "fail", "attributes": {"rule_id": "account_ownership_match", "result": "fail", "requester": "ACC-45120", "refund_target": "ACC-77310", "enforcement": "warn"}},
+        {"event_id": "e-1003-5", "type": "ACTION_EXECUTED", "timestamp": "2026-06-24T14:08:16", "name": "refund issued", "attributes": {"action": "refund_issued", "target": "ACC-77310", "amount": 410.0}}
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "incident_id": "INC-2026-0012",
+      "title": "Refund agent issuing refunds to the wrong account",
+      "status": "investigating",
+      "severity": "high",
+      "owner": "ai-platform-oncall",
+      "created_at": "2026-06-24T14:25:00",
+      "primary_run_id": "run-1001",
+      "run_ids": ["run-1001", "run-1003"],
+      "impacted_entities": ["ACC-99821", "ACC-77310"],
+      "summary": "A customer reported a refund they did not request. The refund agent credited refunds to accounts other than the requesting customer. Every model and tool call returned successfully; the account-ownership policy flagged the mismatch but did not block the action because enforcement was set to warn in the 14:02 deploy.",
+      "action_log": [
+        {"timestamp": "2026-06-24T14:33:00", "actor": "j.okafor", "action": "rollback_prompt", "detail": "Rolled refund-agent back to @1.7.1 (enforcement=block)."},
+        {"timestamp": "2026-06-24T14:41:00", "actor": "j.okafor", "action": "route_to_human_review", "detail": "All refund actions routed to human review pending fix."}
+      ]
+    }
+  ]
+}

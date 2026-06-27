@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aiforensics"
+version = "0.1.0"
+description = "A forensic engine for AI incidents: reconstruct, attribute, measure blast radius, and report."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Michael Pocress" }]
+keywords = ["ai", "incident-response", "forensics", "observability", "ai-governance", "llmops"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Software Development :: Libraries",
+  "Intended Audience :: Developers",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+aiforensics = "aiforensics.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mpocress/ai-incident-forensics"
+Repository = "https://github.com/mpocress/ai-incident-forensics"
+
+[tool.setuptools]
+packages = ["aiforensics"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
