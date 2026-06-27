@@ -15,7 +15,17 @@ The public API mirrors the four forensic stages:
 from __future__ import annotations
 
 from .blast_radius import BlastRadius, compute_blast_radius
+from .detect import Finding, detect_incidents, evaluate_run
 from .diff import RootCause, analyse_root_cause, diff_bundles, find_last_known_good
+from .ledger import (
+    SealedEntry,
+    VerificationResult,
+    dump_ledger,
+    load_ledger,
+    seal_dataset,
+    seal_events,
+    verify_chain,
+)
 from .loader import DatasetError, load_dataset
 from .models import (
     ActionLogEntry,
@@ -34,10 +44,14 @@ from .reconstruct import ExecutionGraph, Reconstruction, TimelineEntry, reconstr
 from .report import (
     IncidentForensics,
     investigate,
+    render_html,
     render_json,
     render_markdown,
     to_dict,
 )
+from .respond import log_response
+from .sdk import EvidenceRecorder, RunContext, SteppingClock
+from .serialize import dataset_to_dict, dump_dataset, dumps_dataset
 
 __version__ = "0.1.0"
 
@@ -71,10 +85,33 @@ __all__ = [
     # blast radius
     "compute_blast_radius",
     "BlastRadius",
+    # detection
+    "detect_incidents",
+    "evaluate_run",
+    "Finding",
+    # response
+    "log_response",
+    # evidence ledger
+    "seal_dataset",
+    "seal_events",
+    "verify_chain",
+    "dump_ledger",
+    "load_ledger",
+    "SealedEntry",
+    "VerificationResult",
+    # instrumentation SDK
+    "EvidenceRecorder",
+    "RunContext",
+    "SteppingClock",
+    # serialisation
+    "dataset_to_dict",
+    "dumps_dataset",
+    "dump_dataset",
     # pipeline + reporting
     "investigate",
     "IncidentForensics",
     "render_markdown",
     "render_json",
+    "render_html",
     "to_dict",
 ]

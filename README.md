@@ -8,9 +8,13 @@ It treats **AI behaviour itself** as a first-class operational incident — the 
 between infrastructure monitoring (which sees `200 OK`) and what teams actually
 need after a semantic failure.
 
-> Status: early, focused engine (v0.1). This is the open-source **core** — the
-> reconstruction, root-cause, blast-radius and reporting logic — not the full
+> Status: focused, runnable engine (v0.1). This is the open-source **core** — a
+> complete closed loop from instrumentation to audit-ready report — not the full
 > hosted platform. See [Scope](#scope-and-roadmap).
+>
+> **Docs:** [Proposal & problem analysis](docs/PROPOSAL.md) ·
+> [Technical architecture (implemented vs planned)](docs/ARCHITECTURE.md) ·
+> [FAQ](docs/FAQ.md)
 
 ---
 
@@ -119,8 +123,52 @@ aiforensics report examples/refund_incident/dataset.json \
 # or the full pipeline straight to stdout:
 aiforensics investigate examples/refund_incident/dataset.json --incident INC-2026-0012
 
-# machine-readable evidence for legal/compliance export:
-aiforensics report examples/refund_incident/dataset.json --incident INC-2026-0012 --format json
+# machine-readable (json) or self-contained (html) for export:
+aiforensics report examples/refund_incident/dataset.json --incident INC-2026-0012 --format html -o report.html
+```
+
+---
+
+## The full loop: instrument → detect → respond → seal → verify
+
+The example dataset is hand-written, but it does not have to be. The bundled
+instrumentation SDK records a (simulated) agent and emits the same evidence bundle,
+which then flows through detection, response, and a tamper-evident ledger:
+
+```bash
+# 1. A simulated refund agent records itself via the SDK -> evidence bundle
+python examples/demo_agent.py -o incident.json
+
+# 2. Detection turns bad runs into structured incidents
+aiforensics detect incident.json -o incident.json
+#   DET-run-1001  [high]  Action executed despite a failed policy check  (run-1001)
+#   DET-run-1003  [high]  Action executed despite a failed policy check  (run-1003)
+
+# 3. Log a mitigation against an incident (evidence of control, with attribution)
+aiforensics respond incident.json --incident DET-run-1001 \
+  --action rollback_prompt --actor j.okafor --detail "rolled back to 1.7.1" -o incident.json
+
+# 4. Seal the evidence into a SHA-256 hash chain, then verify it is intact
+aiforensics seal incident.json -o ledger.json
+aiforensics verify ledger.json          # -> OK  chain intact (N entries)
+#   ...alter any sealed event and verify exits non-zero: "TAMPERED ..."
+```
+
+Instrumenting your own agent uses the same recorder:
+
+```python
+from aiforensics import EvidenceRecorder
+
+rec = EvidenceRecorder()
+rec.register_bundle(bundle_id="vb-1", tag="agent@1.0", prompt_hash="...",
+                    model_config_hash="...", policy_hash="...", agent_config_hash="...")
+with rec.record_run(run_id="run-1", tenant_id="acme", request_id="r1",
+                    actor="user_1", version_bundle_id="vb-1") as run:
+    run.prompt_render("render", template="agent", prompt_hash="...")
+    run.model_call("decide", model="gpt-4o")
+    run.policy_check("guard", rule_id="ownership", result="fail", status="fail")
+    run.action("refund", action="refund_issued", target="ACC-2")
+rec.dump("incident.json")
 ```
 
 ---
@@ -166,40 +214,51 @@ for the schema.
 ```
  Customer production env                       aiforensics (this repo)
  ┌───────────────────────────┐                 ┌──────────────────────────────┐
- │ AI app / agent runtime     │   events /      │ Loader  ──▶ Reconstruction    │
- │  prompts · models · tools  │   versions /    │             (timeline+graph)  │
- │  policies · actions        │ ─ actions ────▶ │ Root-cause diff (vs known-good)│
- │                            │   (JSON bundle) │ Blast-radius analysis          │
- │                            │                 │ Report & export (md / json)    │
+ │ AI app / agent runtime     │   events /      │ SDK ▶ Loader ▶ Reconstruction │
+ │  prompts · models · tools  │   versions /    │       Detect · Root-cause diff │
+ │  policies · actions        │ ─ actions ────▶ │       Blast radius · Respond   │
+ │   (Instrumentation SDK)    │   (JSON bundle) │       Ledger (seal/verify)     │
+ │                            │                 │       Report (md / json / html)│
  └───────────────────────────┘                 └──────────────────────────────┘
 ```
 
-An instrumentation SDK in the customer environment would emit the event bundle;
-this engine turns that bundle into a defensible incident narrative. The SDK,
-ingest API, multi-tenant storage, and live response control plane are part of the
-broader platform design and are **out of scope for this core**.
+The bundled instrumentation SDK emits the event bundle and this engine turns it
+into a defensible incident narrative — the whole loop runs locally from `git
+clone`. The *scaled* platform surface (network ingest API, multi-tenant storage,
+and a **live** response control plane that executes rollbacks against customer
+infra) is part of the broader design and is **out of scope for this core**; see
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implemented-vs-planned map.
 
 ---
 
 ## Scope and roadmap
 
-**In scope (v0.1):** the forensic core — data model, reconstruction, version
-diffing / root-cause, blast-radius analysis, and Markdown/JSON reporting, with a
-CLI and a worked example.
+**Implemented (v0.1):**
 
-**Deliberately out of scope (for now):**
+- Typed data model + JSON evidence bundles with reference-integrity validation
+- Local instrumentation SDK (`EvidenceRecorder`) + a runnable demo agent
+- Reconstruction (timeline + execution graph + failure detection)
+- Version diffing / root-cause against last known-good
+- Blast-radius analysis
+- Rule-based detection (creates structured incidents)
+- Response logging with attribution (`respond`)
+- Tamper-evident SHA-256 hash-chained evidence ledger (`seal` / `verify`)
+- Markdown / JSON / HTML reporting, a CLI, tests, and CI
 
-- Instrumentation SDK and secure ingest API
-- Multi-tenant storage, auth, and an immutable/hash-chained ledger
-- Live response control plane (rollbacks, tool kill-switches, traffic routing)
-- Anomaly / policy-violation detectors
+**Deliberately out of scope (platform surface):**
+
+- Secure network ingest API, multi-tenant auth, mTLS, PII redaction hooks
+- Durable distributed storage and an OLAP trace/search index
+- **Live** response control plane (actually executing rollbacks / kill-switches by
+  integrating with the customer's feature-flag and config systems)
+- Encryption at rest, RBAC, retention windows, BYOK
 
 **Roadmap:**
 
 - [ ] PDF export of incident reports
-- [ ] Multiple-incident datasets and cross-incident pattern detection
+- [ ] Cross-incident pattern detection
 - [ ] Adapters to ingest traces from common LLM observability formats
-- [ ] Tamper-evident hash chaining for the evidence ledger
+- [ ] Version-registry sourcing from CI hooks / Git
 
 ---
 
