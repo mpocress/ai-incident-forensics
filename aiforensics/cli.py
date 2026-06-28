@@ -63,7 +63,7 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         print(f"error: unknown run {args.run!r}", file=sys.stderr)
         return 2
     rc = analyse_root_cause(dataset, run)
-    if rc.known_good_run is None:
+    if rc.known_good_run is None or rc.known_good_bundle is None:
         print("No prior known-good run to diff against.")
         return 0
     print(f"known-good {rc.known_good_run.run_id} ({rc.known_good_bundle.tag})")

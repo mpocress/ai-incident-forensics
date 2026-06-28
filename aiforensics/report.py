@@ -64,7 +64,7 @@ def _md_timeline(recon: Reconstruction) -> list[str]:
 
 
 def _md_root_cause(rc: RootCause) -> list[str]:
-    if rc.known_good_run is None:
+    if rc.known_good_run is None or rc.known_good_bundle is None:
         return ["No prior known-good run was available to diff against."]
     if not rc.has_change:
         return [
@@ -281,7 +281,7 @@ def render_html(forensics: IncidentForensics) -> str:
         "</tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
     )
 
-    if rc.known_good_run is None:
+    if rc.known_good_run is None or rc.known_good_bundle is None:
         rc_html = "<p>No prior known-good run was available to diff against.</p>"
     elif not rc.has_change:
         rc_html = "<p>No versioned artifacts changed between the known-good and failing runs.</p>"

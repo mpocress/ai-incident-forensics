@@ -19,6 +19,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install
         run: python -m pip install -e ".[dev]"
+      - name: Lint (ruff)
+        run: python -m ruff check aiforensics tests
+      - name: Type-check (mypy)
+        run: python -m mypy aiforensics
       - name: Run tests
         run: python -m pytest -q
       - name: Smoke-test the end-to-end CLI loop

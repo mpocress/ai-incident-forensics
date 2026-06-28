@@ -1,5 +1,9 @@
 # aiforensics
 
+[![CI](https://github.com/mpocress/ai-incident-forensics/actions/workflows/ci.yml/badge.svg)](https://github.com/mpocress/ai-incident-forensics/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+
 **A forensic engine for AI incidents.** When an AI system takes a wrong action in
 production, `aiforensics` reconstructs what happened, attributes it to a specific
 version change, measures the blast radius, and exports an audit-ready report.
@@ -34,6 +38,30 @@ auditors, regulators, or customers.
 
 `aiforensics` is built around that question: *"if we had to defend this decision
 later, what would we need?"*
+
+---
+
+## How this differs from LLM observability
+
+Observability tools help you *see* model calls and outputs. `aiforensics` is built
+for the **incident lifecycle** — reconstruction, accountability, and audit-ready
+evidence after a semantic failure.
+
+| Capability | LLM observability | aiforensics |
+| ---------- | ----------------- | ----------- |
+| Trace model calls | Yes | Yes |
+| Prompt / version diffs | Partial | Yes |
+| End-to-end agent execution graph | No | Yes |
+| Incident creation & ownership | No | Yes |
+| Blast-radius analysis | No | Yes |
+| Mitigations with attribution | No | Logged (live execution is roadmap) |
+| Tamper-evident evidence ledger | No | Yes |
+| Audit-ready incident reports | No | Yes |
+
+> On the *Mitigations* row: this core **records** mitigations and their attribution
+> as evidence of control. Actually *executing* a rollback or kill-switch against the
+> customer's feature-flag / config systems is part of the hosted platform and is out
+> of scope here — see [Scope](#scope-and-roadmap).
 
 ---
 
@@ -126,6 +154,10 @@ aiforensics investigate examples/refund_incident/dataset.json --incident INC-202
 # machine-readable (json) or self-contained (html) for export:
 aiforensics report examples/refund_incident/dataset.json --incident INC-2026-0012 --format html -o report.html
 ```
+
+See a committed example of the output:
+[**docs/sample-incident-report.md**](docs/sample-incident-report.md) — the full
+report for the refund incident above (timeline, root-cause diff, blast radius).
 
 ---
 
