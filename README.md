@@ -5,15 +5,18 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 
 **A forensic engine for AI incidents.** When an AI system takes a wrong action in
-production, `aiforensics` reconstructs what happened, attributes it to a specific
-version change, measures the blast radius, and exports an audit-ready report.
+production, `aiforensics` reconstructs what happened, surfaces the version changes
+that most likely contributed, measures the blast radius, and exports an
+audit-support report — with each finding labelled by how much weight it can bear
+(observed fact vs inferred correlation). See [Evidence basis and honest
+limits](#evidence-basis-and-honest-limits).
 
 It treats **AI behaviour itself** as a first-class operational incident — the gap
 between infrastructure monitoring (which sees `200 OK`) and what teams actually
 need after a semantic failure.
 
 > Status: focused, runnable engine (v0.1). This is the open-source **core** — a
-> complete closed loop from instrumentation to audit-ready report — not the full
+> complete closed loop from instrumentation to audit-support report — not the full
 > hosted platform. See [Scope](#scope-and-roadmap).
 >
 > **Docs:** [Proposal & problem analysis](docs/PROPOSAL.md) ·
@@ -33,7 +36,7 @@ AI systems can cause real harm while every underlying service reports success:
 No API errors are raised. Infrastructure monitoring is green. The failure lives in
 the *decision* — and it is distributed across prompts, models, tools, and policy
 layers that change constantly. After an incident you need to know **which exact
-versions were active, what changed, and who was affected** — and to prove it to
+versions were active, what changed, and who was affected** — and to evidence it for
 auditors, regulators, or customers.
 
 `aiforensics` is built around that question: *"if we had to defend this decision
@@ -44,7 +47,7 @@ later, what would we need?"*
 ## How this differs from LLM observability
 
 Observability tools help you *see* model calls and outputs. `aiforensics` is built
-for the **incident lifecycle** — reconstruction, accountability, and audit-ready
+for the **incident lifecycle** — reconstruction, accountability, and audit-support
 evidence after a semantic failure.
 
 | Capability | LLM observability | aiforensics |
@@ -55,8 +58,9 @@ evidence after a semantic failure.
 | Incident creation & ownership | No | Yes |
 | Blast-radius analysis | No | Yes |
 | Mitigations with attribution | No | Logged (live execution is roadmap) |
-| Tamper-evident evidence ledger | No | Yes |
-| Audit-ready incident reports | No | Yes |
+| Tamper-evident evidence ledger | No | Yes (hash chain; anchor head externally) |
+| Evidence-quality / completeness checks | No | Yes |
+| Audit-support incident reports | No | Yes |
 
 > On the *Mitigations* row: this core **records** mitigations and their attribution
 > as evidence of control. Actually *executing* a rollback or kill-switch against the
@@ -104,7 +108,7 @@ Failure point: account ownership match (POLICY_CHECK)
 Every model and tool call returned OK. The failure is **semantic**: the
 account-ownership guard flagged a mismatch — yet the refund still executed.
 
-### 2. Find the root cause (what changed since known-good)
+### 2. Surface candidate contributing changes (what changed since known-good)
 
 ```console
 $ aiforensics diff examples/refund_incident/dataset.json --run run-1001
@@ -123,9 +127,11 @@ Changes:
     + enforcement=warn
 ```
 
-The diff moves you from *"we think it was the prompt"* to evidence: the prompt
-dropped the ownership check **and** policy enforcement was downgraded from
-`block` to `warn`.
+The diff narrows *"we think it was the prompt"* to concrete candidates: the prompt
+dropped the ownership check **and** policy enforcement was downgraded from `block`
+to `warn`. These are correlated changes to investigate, not a proven cause — the
+known-good run is a heuristic baseline (the most recent prior success), so the tool
+reports candidate contributing factors rather than asserting causation.
 
 ### 3. Measure the blast radius
 
@@ -142,7 +148,7 @@ Faulty bundle: vb-1.7.2
     - run-1003: refund_issued -> ACC-77310 (ACC-77310)
 ```
 
-### 4. Generate the audit-ready report
+### 4. Generate the audit-support report
 
 ```bash
 aiforensics report examples/refund_incident/dataset.json \
@@ -157,7 +163,8 @@ aiforensics report examples/refund_incident/dataset.json --incident INC-2026-001
 
 See a committed example of the output:
 [**docs/sample-incident-report.md**](docs/sample-incident-report.md) — the full
-report for the refund incident above (timeline, root-cause diff, blast radius).
+report for the refund incident above (timeline, candidate contributing changes,
+blast radius, and evidence-quality checks).
 
 ---
 
@@ -171,19 +178,23 @@ which then flows through detection, response, and a tamper-evident ledger:
 # 1. A simulated refund agent records itself via the SDK -> evidence bundle
 python examples/demo_agent.py -o incident.json
 
-# 2. Detection turns bad runs into structured incidents
+# 2. Check the evidence quality before trusting any reconstruction
+aiforensics validate incident.json      # -> OK, or flags duplicate ids / clock skew / gaps
+
+# 3. Detection turns bad runs into structured incidents (enforcement-aware)
 aiforensics detect incident.json -o incident.json
 #   DET-run-1001  [high]  Action executed despite a failed policy check  (run-1001)
 #   DET-run-1003  [high]  Action executed despite a failed policy check  (run-1003)
 
-# 3. Log a mitigation against an incident (evidence of control, with attribution)
+# 4. Log a mitigation against an incident (evidence of control, with attribution)
 aiforensics respond incident.json --incident DET-run-1001 \
   --action rollback_prompt --actor j.okafor --detail "rolled back to 1.7.1" -o incident.json
 
-# 4. Seal the evidence into a SHA-256 hash chain, then verify it is intact
-aiforensics seal incident.json -o ledger.json
-aiforensics verify ledger.json          # -> OK  chain intact (N entries)
+# 5. Seal the evidence into a SHA-256 hash chain, then verify it is intact
+aiforensics seal incident.json -o ledger.json    # prints the chain head to anchor
+aiforensics verify ledger.json --expect-head <HEAD>   # -> OK  chain intact + head matches
 #   ...alter any sealed event and verify exits non-zero: "TAMPERED ..."
+#   ...the --expect-head anchor also catches a wholesale rewrite-and-reseal.
 ```
 
 Instrumenting your own agent uses the same recorder:
@@ -247,7 +258,7 @@ for the schema.
  Customer production env                       aiforensics (this repo)
  ┌───────────────────────────┐                 ┌──────────────────────────────┐
  │ AI app / agent runtime     │   events /      │ SDK ▶ Loader ▶ Reconstruction │
- │  prompts · models · tools  │   versions /    │       Detect · Root-cause diff │
+ │  prompts · models · tools  │   versions /    │       Detect · Candidate-change diff│
  │  policies · actions        │ ─ actions ────▶ │       Blast radius · Respond   │
  │   (Instrumentation SDK)    │   (JSON bundle) │       Ledger (seal/verify)     │
  │                            │                 │       Report (md / json / html)│
@@ -263,19 +274,52 @@ infra) is part of the broader design and is **out of scope for this core**; see
 
 ---
 
+## Evidence basis and honest limits
+
+This is a forensic *analysis* tool that reasons over a recorded evidence bundle. It
+is deliberate about not claiming more than the evidence supports:
+
+- **Findings are labelled by basis.** Reports separate **observed** facts (the
+  timeline) from **inferred** conclusions (candidate contributing changes, blast
+  radius). The version diff is **correlation, not proven causation**.
+- **"Known-good" is a heuristic baseline** — the most recent prior successful run,
+  not a controlled comparison. It can differ from the failing run in ways unrelated
+  to the incident, so its diff is a starting point for investigation.
+- **Detection is enforcement-aware, not order-only.** A failed policy check followed
+  by an action is only called a *blocking bypass* when the check's recorded
+  enforcement mode was blocking; an advisory check is a *control gap*; and when the
+  enforcement mode is missing, the finding explicitly says the bypass is **inferred
+  from event order**. Where possible it also confirms the action hit the same subject
+  the check flagged.
+- **Trusted input, with quality checks.** The engine trusts what the instrumentation
+  recorded; it provides *integrity* (tamper-evidence) of that record, not proof the
+  record was complete or truthful. `validate` surfaces detectable gaps (duplicate
+  ids, clock skew, out-of-order events, partial instrumentation), and the report
+  states that completeness beyond those checks is assumed.
+- **The hash chain needs an external anchor.** It detects post-seal edits, but a
+  wholesale rewrite-and-reseal only fails verification if you anchor the chain head
+  out-of-band (`seal` prints it; `verify --expect-head` enforces it).
+- **Reports are audit-*support*, not chain-of-custody.** They organise reconstructed
+  evidence to aid a review; access control, retention, PII redaction, and signed
+  custody are platform concerns (out of scope below).
+
 ## Scope and roadmap
 
 **Implemented (v0.1):**
 
 - Typed data model + JSON evidence bundles with reference-integrity validation
+- Evidence-quality / completeness checks (`validate`): duplicate ids, clock skew,
+  ordering, dangling links, partial instrumentation
 - Local instrumentation SDK (`EvidenceRecorder`) + a runnable demo agent
 - Reconstruction (timeline + execution graph + failure detection)
-- Version diffing / root-cause against last known-good
+- Version diffing surfaced as **candidate contributing changes** vs last known-good
+  (correlation, with the causation caveat stated in-report)
 - Blast-radius analysis
-- Rule-based detection (creates structured incidents)
+- Enforcement-aware, multi-finding rule-based detection (creates structured incidents)
 - Response logging with attribution (`respond`)
-- Tamper-evident SHA-256 hash-chained evidence ledger (`seal` / `verify`)
-- Markdown / JSON / HTML reporting, a CLI, tests, and CI
+- Tamper-evident SHA-256 hash-chained evidence ledger with external head anchoring
+  (`seal` / `verify --expect-head`)
+- Markdown / JSON / HTML reporting (evidence-basis labelled), a CLI, tests, and CI
 
 **Deliberately out of scope (platform surface):**
 
@@ -287,6 +331,10 @@ infra) is part of the broader design and is **out of scope for this core**; see
 
 **Roadmap:**
 
+- [ ] Structured multi-finding records on incidents (beyond the summary text)
+- [ ] Condition-based blast radius (filter version scope by policy path, action
+      class, user segment) rather than version-bundle scope alone
+- [ ] Counterfactual replay against prior prompts/policies to test causal hypotheses
 - [ ] PDF export of incident reports
 - [ ] Cross-incident pattern detection
 - [ ] Adapters to ingest traces from common LLM observability formats

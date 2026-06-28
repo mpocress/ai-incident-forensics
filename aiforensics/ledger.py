@@ -9,6 +9,18 @@ inserting, or deleting any event downstream invalidates every entry after it.
 This is a real, verifiable implementation (SHA-256), not a mock. It is the
 single-node, local form of the "append-only, hash-chained ledger" the platform
 design calls for; distributed storage and per-tenant keys remain out of scope.
+
+**Honest limit on what this proves.** A hash chain proves that the sealed entries
+are *internally consistent* -- no entry was altered, inserted, or deleted *relative
+to the chain*. It does **not**, on its own, stop an attacker who can rewrite the
+whole ledger and re-seal it from scratch: re-running the seal over forged events
+produces a perfectly valid chain. Tamper-*evidence* therefore depends on anchoring
+the chain head (the final ``entry_hash``) somewhere the attacker cannot also rewrite
+-- an out-of-band record, a notarisation/timestamping service, or append-only WORM
+storage. ``dump_ledger`` records the head and ``verify`` can check an expected head
+(``--expect-head``) so that external anchor can be enforced. Anchoring and signing
+the head is the platform-side hardening; this core provides the verifiable chain and
+the anchor point.
 """
 
 from __future__ import annotations
@@ -76,6 +88,12 @@ def seal_dataset(dataset: Dataset) -> list[SealedEntry]:
     return seal_events(all_events)
 
 
+def chain_head(entries: list[SealedEntry]) -> str:
+    """The chain's head hash -- the value to anchor externally so the ledger cannot
+    be silently rewritten and re-sealed. Empty chains hash to the genesis value."""
+    return entries[-1].entry_hash if entries else GENESIS_HASH
+
+
 @dataclass(frozen=True)
 class VerificationResult:
     ok: bool
@@ -84,8 +102,16 @@ class VerificationResult:
     message: str = ""
 
 
-def verify_chain(entries: list[SealedEntry]) -> VerificationResult:
-    """Recompute the chain and report the first entry (if any) that fails."""
+def verify_chain(
+    entries: list[SealedEntry], *, expect_head: str | None = None
+) -> VerificationResult:
+    """Recompute the chain and report the first entry (if any) that fails.
+
+    Internal consistency proves no entry was altered *relative to the chain*. To
+    also defend against a wholesale rewrite-and-reseal, pass ``expect_head`` with a
+    head hash obtained from a trusted out-of-band anchor; verification then fails if
+    the recomputed head does not match it.
+    """
     prev_hash = GENESIS_HASH
     for entry in entries:
         expected = _entry_hash(prev_hash, entry.payload_hash, entry.index)
@@ -100,6 +126,13 @@ def verify_chain(entries: list[SealedEntry]) -> VerificationResult:
                 f"entry {entry.index} ({entry.event_id}): entry_hash mismatch (payload altered?)",
             )
         prev_hash = entry.entry_hash
+
+    if expect_head is not None and prev_hash != expect_head:
+        return VerificationResult(
+            False, len(entries), None,
+            "chain is internally consistent but its head does not match the expected "
+            f"anchor ({prev_hash[:16]}... != {expect_head[:16]}...) -- possible rewrite-and-reseal",
+        )
     return VerificationResult(True, len(entries), None, "chain intact")
 
 
@@ -109,6 +142,7 @@ def dump_ledger(entries: list[SealedEntry], path: str | Path) -> None:
     payload = {
         "algorithm": "sha256-chain",
         "genesis": GENESIS_HASH,
+        "head": chain_head(entries),
         "entries": [
             {
                 "index": e.index,

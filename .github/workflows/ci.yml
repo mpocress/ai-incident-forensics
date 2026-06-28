@@ -28,7 +28,9 @@ jobs:
       - name: Smoke-test the end-to-end CLI loop
         run: |
           python examples/demo_agent.py -o /tmp/inc.json
+          aiforensics validate /tmp/inc.json
           aiforensics detect /tmp/inc.json -o /tmp/inc.json
           aiforensics report /tmp/inc.json --incident DET-run-1001 --format md > /tmp/report.md
           aiforensics seal /tmp/inc.json -o /tmp/ledger.json
-          aiforensics verify /tmp/ledger.json
+          HEAD=$(python -c "import json,sys; print(json.load(open('/tmp/ledger.json'))['head'])")
+          aiforensics verify /tmp/ledger.json --expect-head "$HEAD"

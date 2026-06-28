@@ -93,8 +93,12 @@ def test_investigate_pipeline_and_markdown(dataset):
     forensics = investigate(dataset, "INC-2026-0012")
     md = render_markdown(forensics)
     assert "# Incident Report: Refund agent issuing refunds to the wrong account" in md
-    assert "Root Cause" in md
+    # The version diff is framed as candidate contributing changes (correlation),
+    # not "root cause", and carries the causation caveat.
+    assert "Candidate Contributing Changes" in md
+    assert "Correlation, not proven causation" in md
     assert "Blast Radius" in md
+    assert "Evidence Quality" in md
     # The logged rollback action should appear in the report.
     assert "rollback_prompt" in md
 

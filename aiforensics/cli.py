@@ -4,14 +4,15 @@
     aiforensics diff         DATASET --run RUN_ID
     aiforensics blast-radius DATASET --bundle BUNDLE_ID
     aiforensics detect       DATASET [-o FILE]
+    aiforensics validate     DATASET                  # evidence-quality checks
     aiforensics respond      DATASET --incident INC_ID --action A --actor WHO [-o FILE]
     aiforensics report       DATASET --incident INC_ID [--format md|json|html] [-o FILE]
     aiforensics investigate  DATASET --incident INC_ID   # full pipeline -> stdout
     aiforensics seal         DATASET [-o LEDGER]
-    aiforensics verify       LEDGER
+    aiforensics verify       LEDGER [--expect-head HASH]
 
 The ``investigate`` command is the headline: point it at an evidence bundle and
-an incident id and it prints the audit-ready report.
+an incident id and it prints the audit-support report.
 """
 
 from __future__ import annotations
@@ -24,12 +25,13 @@ from . import __version__
 from .blast_radius import compute_blast_radius
 from .detect import detect_incidents
 from .diff import analyse_root_cause
-from .ledger import dump_ledger, load_ledger, seal_dataset, verify_chain
+from .ledger import chain_head, dump_ledger, load_ledger, seal_dataset, verify_chain
 from .loader import DatasetError, load_dataset
 from .reconstruct import reconstruct_run
 from .report import investigate, render_html, render_json, render_markdown
 from .respond import log_response
 from .serialize import dump_dataset
+from .validate import validate_dataset
 
 
 def _load(path: str):
@@ -132,23 +134,43 @@ def _cmd_respond(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_validate(args: argparse.Namespace) -> int:
+    dataset = _load(args.dataset)
+    findings = validate_dataset(dataset)
+    if not findings:
+        print("OK  no evidence-quality issues detected (checks are best-effort).")
+        return 0
+    errors = sum(1 for f in findings if f.level == "error")
+    print(f"{len(findings)} evidence-quality finding(s); {errors} error-level:")
+    for f in findings:
+        print(f"  [{f.level}] {f.code}  ({f.run_id or '-'}): {f.message}")
+    # error-level findings cast doubt on the reconstruction; signal via exit code.
+    return 1 if errors else 0
+
+
 def _cmd_seal(args: argparse.Namespace) -> int:
     dataset = _load(args.dataset)
     entries = seal_dataset(dataset)
+    head = chain_head(entries)
     if args.output:
         dump_ledger(entries, args.output)
         print(f"sealed {len(entries)} events into {args.output}")
     else:
         for e in entries:
             print(f"[{e.index}] {e.event_id}  {e.entry_hash[:16]}...")
+    print(f"chain head: {head}")
+    print("anchor this head externally (out-of-band / WORM) so the ledger cannot be "
+          "silently rewritten and re-sealed; verify later with --expect-head.")
     return 0
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
     entries = load_ledger(args.ledger)
-    result = verify_chain(entries)
+    result = verify_chain(entries, expect_head=args.expect_head)
     if result.ok:
-        print(f"OK  chain intact ({result.entry_count} entries)")
+        suffix = " and head matches anchor" if args.expect_head else ""
+        print(f"OK  chain intact ({result.entry_count} entries){suffix}")
+        print(f"chain head: {chain_head(entries)}")
         return 0
     print(f"TAMPERED  {result.message}", file=sys.stderr)
     return 1
@@ -210,6 +232,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_detect.add_argument("-o", "--output", help="write dataset with detected incidents to a file")
     p_detect.set_defaults(func=_cmd_detect)
 
+    p_validate = sub.add_parser("validate", help="run evidence-quality / completeness checks")
+    p_validate.add_argument("dataset")
+    p_validate.set_defaults(func=_cmd_validate)
+
     p_respond = sub.add_parser("respond", help="log a mitigation action against an incident")
     p_respond.add_argument("dataset")
     p_respond.add_argument("--incident", required=True)
@@ -219,7 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_respond.add_argument("-o", "--output", help="write the updated dataset to a file")
     p_respond.set_defaults(func=_cmd_respond)
 
-    p_report = sub.add_parser("report", help="generate an audit-ready incident report")
+    p_report = sub.add_parser("report", help="generate an audit-support incident report")
     p_report.add_argument("dataset")
     p_report.add_argument("--incident", required=True)
     p_report.add_argument("--format", choices=["md", "json", "html"], default="md")
@@ -233,6 +259,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_verify = sub.add_parser("verify", help="verify a sealed ledger has not been tampered with")
     p_verify.add_argument("ledger")
+    p_verify.add_argument(
+        "--expect-head",
+        help="expected chain head hash from a trusted out-of-band anchor; fails if it does not match",
+    )
     p_verify.set_defaults(func=_cmd_verify)
 
     p_inv = sub.add_parser("investigate", help="run the full pipeline and print the report")

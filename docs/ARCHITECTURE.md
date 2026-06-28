@@ -129,9 +129,10 @@ customer's existing rollout mechanisms.
 
 ### I) Reporting & Export — [Implemented]
 
-Audit-ready incident report (timeline + root cause + blast radius + action log) and
-machine-readable export. **Implemented** as `aiforensics.report` in Markdown, JSON,
-and self-contained HTML. **Planned:** PDF export.
+Audit-support incident report (timeline + candidate contributing changes + blast
+radius + action log + evidence-quality checks), labelled by evidence basis (observed
+vs inferred). **Implemented** as `aiforensics.report` in Markdown, JSON, and
+self-contained HTML. **Planned:** PDF export.
 
 ---
 

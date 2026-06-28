@@ -6,6 +6,32 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `validate` command and `validate_dataset()` — evidence-quality / completeness
+  checks (duplicate ids, clock skew, out-of-order events, dangling causal links,
+  partial instrumentation around actions).
+- Enforcement-aware detection: a failed policy check followed by an action is rated
+  `blocking_control_bypassed` (critical) only when the check's enforcement mode was
+  blocking, `control_gap` (high) when advisory, and is explicitly marked as
+  *inferred from event order* when the enforcement mode is missing. Where possible,
+  detection confirms the action acted on the same subject the check flagged.
+- Multi-finding detection: `evaluate_run()` now returns all contributing findings
+  (most severe first) and incidents retain them in the summary instead of first-wins.
+- Ledger external anchoring: `seal` prints the chain head, `verify --expect-head`
+  enforces it (defends against a wholesale rewrite-and-reseal), and the ledger file
+  records `head`. New `chain_head()` helper.
+- Reports now carry an **Evidence Quality** section and label each section by
+  evidence basis (observed vs inferred); JSON output gains `evidence_quality`,
+  `root_cause.basis`/`caveat`, and a top-level `disclaimer`.
+
+### Changed
+
+- Honest-language pass: the version diff is presented as **candidate contributing
+  changes** (correlation, not proven causation); reports are described as
+  **audit-support** rather than "audit-ready". README gains an "Evidence basis and
+  honest limits" section. No change to what the engine computes.
+
 ## [0.1.0] - 2026-06-28
 
 Initial public release — the open-source core of an AI incident response and

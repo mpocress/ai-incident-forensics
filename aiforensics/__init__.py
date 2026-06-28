@@ -15,11 +15,12 @@ The public API mirrors the four forensic stages:
 from __future__ import annotations
 
 from .blast_radius import BlastRadius, compute_blast_radius
-from .detect import Finding, detect_incidents, evaluate_run
+from .detect import Finding, detect_incidents, evaluate_run, primary_finding
 from .diff import RootCause, analyse_root_cause, diff_bundles, find_last_known_good
 from .ledger import (
     SealedEntry,
     VerificationResult,
+    chain_head,
     dump_ledger,
     load_ledger,
     seal_dataset,
@@ -52,6 +53,7 @@ from .report import (
 from .respond import log_response
 from .sdk import EvidenceRecorder, RunContext, SteppingClock
 from .serialize import dataset_to_dict, dump_dataset, dumps_dataset
+from .validate import CompletenessFinding, has_blocking_issues, validate_dataset
 
 __version__ = "0.1.0"
 
@@ -88,13 +90,19 @@ __all__ = [
     # detection
     "detect_incidents",
     "evaluate_run",
+    "primary_finding",
     "Finding",
+    # evidence quality
+    "validate_dataset",
+    "CompletenessFinding",
+    "has_blocking_issues",
     # response
     "log_response",
     # evidence ledger
     "seal_dataset",
     "seal_events",
     "verify_chain",
+    "chain_head",
     "dump_ledger",
     "load_ledger",
     "SealedEntry",

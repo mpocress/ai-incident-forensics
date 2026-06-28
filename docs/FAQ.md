@@ -33,9 +33,9 @@ respond, control, and prove governance.
 | Prompt/version diffs | Partial | Yes |
 | End-to-end agent execution | No | Yes |
 | Incident creation & ownership | No | Yes |
-| Rollbacks & mitigations | No | Yes |
+| Mitigations with attribution | No | Logged (live execution is roadmap) |
 | Blast-radius analysis | No | Yes |
-| Audit-ready incident reports | No | Yes |
+| Audit-support incident reports | No | Yes |
 
 ## 4. Why can't traditional monitoring and logging handle this?
 
@@ -89,10 +89,13 @@ response logging in `aiforensics.respond`; live execution of controls is planned
 
 ## 11. How does this support compliance, audits, and legal review?
 
-It generates audit-ready evidence by default: incident timelines, root-cause summaries,
-version diffs, mitigation actions and approvals, and impact/blast-radius assessments,
-exportable to support the EU AI Act, SOC 2 / ISO 27001, internal risk committees, and
-legal discovery. *(Implemented: Markdown/JSON/HTML reports in `aiforensics.report`.)*
+It generates audit-support evidence by default: incident timelines, candidate
+contributing-change summaries, version diffs, mitigation actions, and
+impact/blast-radius assessments, exportable to support the EU AI Act, SOC 2 /
+ISO 27001, internal risk committees, and legal discovery. The reports aid an audit;
+they are not by themselves a chain-of-custody system (access control, retention, and
+PII redaction are platform concerns). *(Implemented: Markdown/JSON/HTML reports in
+`aiforensics.report`, labelled by evidence basis.)*
 
 ## 12. Who is this for?
 

@@ -2,7 +2,8 @@
 
 These primitives mirror the platform's "system of record" design: an immutable,
 append-only record of what an AI system actually did, structured enough to
-reconstruct a failure, attribute it to a version, and prove control afterward.
+reconstruct a failure, correlate it with a version change, and evidence the
+response afterward.
 
 Everything here is plain stdlib (dataclasses + enums) so the engine has zero
 runtime dependencies and can be embedded in a library, a CLI, or a service.
